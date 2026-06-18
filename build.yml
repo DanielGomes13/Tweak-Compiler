@@ -1,0 +1,42 @@
+name: Build Tweak dylib
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch: # Allows manual trigger from GitHub UI
+
+jobs:
+  build:
+    runs-on: macos-13 # Using macOS 13 ensuring older SDK and Xcode compatibility
+
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    - name: Set up Theos Environment
+      run: |
+        echo "THEOS=$GITHUB_WORKSPACE/theos" >> $GITHUB_ENV
+        git clone --recursive https://github.com $GITHUB_WORKSPACE/theos
+
+    - name: Download iOS SDK
+      run: |
+        # Download patched patched iOS SDK needed for compilation
+        mkdir -p $THEOS/sdks
+        curl -LO https://github.com
+        tar -xf iPhoneOS16.5.sdk.tar.xz -C $THEOS/sdks/
+        rm iPhoneOS16.5.sdk.tar.xz
+
+    - name: Build Tweak
+      run: |
+        # Force production/final compilation and build for arm64/arm64e
+        make FINALPACKAGE=1 ALWAYS_STRIP=1
+
+    - name: Locate and Upload dylib Artifact
+      uses: actions/artifacts@v4
+      with:
+        name: tweak-dylib
+        path: .theos/obj/install/Library/MobileSubstrate/DynamicLibraries/*.dylib
